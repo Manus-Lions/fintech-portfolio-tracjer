@@ -1,0 +1,142 @@
+<a routerLink="/" class="back">← All portfolios</a>
+
+@if (loadError(); as message) {
+  <p class="error">{{ message }}</p>
+} @else if (portfolio(); as p) {
+  <h1>{{ p.name }}</h1>
+  <p class="subtitle">Base currency {{ p.baseCurrency }} · weighted average cost method</p>
+
+  <div class="stack">
+    <section class="summary">
+      <div class="card stat">
+        <span class="label">Open positions</span>
+        <span class="value">{{ openPositions().length }}</span>
+      </div>
+      <div class="card stat">
+        <span class="label">Cost basis</span>
+        <span class="value">{{ totalCostBasis() | currency: p.baseCurrency }}</span>
+      </div>
+      <div class="card stat">
+        <span class="label">Realized P&amp;L</span>
+        <span class="value" [class.positive]="totalRealizedPnl() > 0" [class.negative]="totalRealizedPnl() < 0">
+          {{ totalRealizedPnl() | currency: p.baseCurrency }}
+        </span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Positions</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th class="num">Quantity</th>
+              <th class="num">Average cost</th>
+              <th class="num">Cost basis</th>
+              <th class="num">Realized P&amp;L</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (position of positions(); track position.symbol) {
+              <tr [class.muted]="position.closed">
+                <td>
+                  <strong>{{ position.symbol }}</strong>
+                  @if (position.closed) {
+                    <span class="tag">closed</span>
+                  }
+                </td>
+                <td class="num">{{ position.quantity | number: '1.0-6' }}</td>
+                <td class="num">{{ position.averageCost | currency: p.baseCurrency : 'symbol' : '1.2-4' }}</td>
+                <td class="num">{{ position.costBasis | currency: p.baseCurrency }}</td>
+                <td class="num" [class.positive]="position.realizedPnl > 0" [class.negative]="position.realizedPnl < 0">
+                  {{ position.realizedPnl | currency: p.baseCurrency }}
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="muted">No positions yet: record a trade below.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Record a trade</h2>
+      <form class="form-row" [formGroup]="form" (ngSubmit)="record()">
+        <label>
+          Type
+          <select formControlName="type">
+            <option value="BUY">Buy</option>
+            <option value="SELL">Sell</option>
+          </select>
+        </label>
+        <label>
+          Symbol
+          <input formControlName="symbol" placeholder="AAPL" size="8" [class.invalid]="isInvalid('symbol')" />
+        </label>
+        <label>
+          Quantity
+          <input type="number" formControlName="quantity" step="any" min="0" [class.invalid]="isInvalid('quantity')" />
+        </label>
+        <label>
+          Price
+          <input type="number" formControlName="price" step="any" min="0" [class.invalid]="isInvalid('price')" />
+        </label>
+        <label>
+          Fee
+          <input type="number" formControlName="fee" step="any" min="0" [class.invalid]="isInvalid('fee')" />
+        </label>
+        <label>
+          Trade date
+          <input type="date" formControlName="tradeDate" [class.invalid]="isInvalid('tradeDate')" />
+        </label>
+        <button type="submit" [disabled]="saving()">Record</button>
+      </form>
+      @if (saveError(); as message) {
+        <p class="error">{{ message }}</p>
+        @for (entry of fieldErrors() | keyvalue; track entry.key) {
+          <p class="field-error">{{ entry.key }}: {{ entry.value }}</p>
+        }
+      }
+    </section>
+
+    <section class="card">
+      <h2>Transactions</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Type</th>
+              <th>Symbol</th>
+              <th class="num">Quantity</th>
+              <th class="num">Price</th>
+              <th class="num">Fee</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (t of transactions(); track t.id) {
+              <tr>
+                <td>{{ t.tradeDate | date: 'mediumDate' }}</td>
+                <td><span class="type" [class.sell]="t.type === 'SELL'">{{ t.type }}</span></td>
+                <td>{{ t.symbol }}</td>
+                <td class="num">{{ t.quantity | number: '1.0-6' }}</td>
+                <td class="num">{{ t.price | currency: p.baseCurrency : 'symbol' : '1.2-4' }}</td>
+                <td class="num">{{ t.fee | currency: p.baseCurrency }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="muted">No transactions yet.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+} @else {
+  <p class="muted">Loading…</p>
+}
