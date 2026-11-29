@@ -1,0 +1,25 @@
+.grow {
+  flex: 1 1 240px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 1rem;
+}
+
+.portfolio {
+  display: grid;
+  gap: 0.35rem;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s;
+}
+
+.portfolio:hover {
+  border-color: var(--accent);
+}
+
+.name {
+  font-weight: 600;
+}
