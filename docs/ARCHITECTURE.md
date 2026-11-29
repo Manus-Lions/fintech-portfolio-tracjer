@@ -58,3 +58,16 @@ All errors are returned as RFC 9457 problem details:
 | Invalid input             | 400, with an `errors` map per field |
 | Unknown portfolio         | 404    |
 | Business rule violation   | 422    |
+
+## Frontend
+
+The Angular app (standalone components, signals, reactive forms) talks to the backend through
+an abstract `PortfolioApi` class with two implementations:
+
+- `HttpPortfolioApi` calls the REST API and maps problem-detail errors to an `ApiError`;
+- `DemoPortfolioApi` is an in-browser backend used by the public demo: it applies the same
+  validation and weighted average cost rules (through a TypeScript port of the calculator) and
+  keeps each visitor's data in `localStorage`.
+
+The implementation is chosen at build time through Angular environment files, so the pages do
+not know which one they are using. Hash-based routing keeps deep links working on GitHub Pages.
