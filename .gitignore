@@ -1,0 +1,18 @@
+# Java / Maven
+target/
+*.class
+*.log
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Node / Angular (frontend)
+node_modules/
+dist/
+.angular/
+
+# Local environment
+.env
