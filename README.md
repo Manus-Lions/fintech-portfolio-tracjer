@@ -1,5 +1,102 @@
 # Fintech Portfolio Tracker
 
-Investment portfolio tracker built with **Java 21 / Spring Boot** and **Angular**.
+A full-stack application for tracking investment portfolios: record buy and sell trades,
+see current positions, average cost and realized profit and loss.
 
-Work in progress: see the open pull requests for the current state of the project.
+Built as a portfolio project to show how I structure a production-style codebase:
+a layered **Java 21 / Spring Boot** REST API with database migrations, validation,
+consistent error responses and automated tests, and (next) an **Angular** frontend.
+
+[![CI](https://github.com/Manus-Lions/fintech-portfolio-tracjer/actions/workflows/ci.yml/badge.svg)](https://github.com/Manus-Lions/fintech-portfolio-tracjer/actions/workflows/ci.yml)
+
+## Features
+
+- Portfolios with a base currency
+- Buy and sell transactions with quantity, price, fees and trade date
+- Positions computed with the **weighted average cost** method: quantity held, average cost,
+  cost basis and realized P&L
+- Consistency checks on the whole trade history: a sell (even back-dated) can never exceed the
+  quantity held at that date
+- Validation errors and business-rule violations returned as RFC 9457 problem details
+- OpenAPI documentation and Swagger UI
+
+## Tech stack
+
+| Layer      | Technology                                                       |
+|------------|------------------------------------------------------------------|
+| Backend    | Java 21, Spring Boot 3.5, Spring Web, Spring Data JPA, Bean Validation |
+| Database   | PostgreSQL 17, Flyway migrations (H2 in PostgreSQL mode for tests) |
+| API docs   | springdoc-openapi (Swagger UI)                                    |
+| Tests      | JUnit 5, AssertJ, Spring MockMvc                                  |
+| CI         | GitHub Actions                                                    |
+| Frontend   | Angular (planned, see [roadmap](docs/ROADMAP.md))                 |
+
+## Getting started
+
+Requirements: Java 21, Maven 3.9+, Docker.
+
+```bash
+# 1. Start PostgreSQL
+docker compose up -d
+
+# 2. Run the API (Flyway creates the schema on startup)
+cd backend
+mvn spring-boot:run
+```
+
+The API is available at `http://localhost:8080`, Swagger UI at
+`http://localhost:8080/swagger-ui.html`.
+
+Run the tests (no database needed, they use an in-memory H2 database):
+
+```bash
+cd backend
+mvn verify
+```
+
+## API overview
+
+| Method | Path                                          | Description                    |
+|--------|-----------------------------------------------|--------------------------------|
+| POST   | `/api/portfolios`                             | Create a portfolio             |
+| GET    | `/api/portfolios`                             | List portfolios                |
+| GET    | `/api/portfolios/{id}`                        | Get a portfolio                |
+| POST   | `/api/portfolios/{id}/transactions`           | Record a buy or sell           |
+| GET    | `/api/portfolios/{id}/transactions`           | List transactions              |
+| GET    | `/api/portfolios/{id}/positions`              | Current positions and P&L      |
+
+Example:
+
+```bash
+curl -X POST localhost:8080/api/portfolios \
+  -H 'Content-Type: application/json' \
+  -d '{"name": "Long term", "baseCurrency": "EUR"}'
+
+curl -X POST localhost:8080/api/portfolios/<id>/transactions \
+  -H 'Content-Type: application/json' \
+  -d '{"symbol": "AAPL", "type": "BUY", "quantity": 10, "price": 100, "fee": 5, "tradeDate": "2026-01-10"}'
+```
+
+## Project structure
+
+```
+backend/                 Spring Boot REST API
+  src/main/java/.../portfolio    portfolios (entity, service, controller)
+  src/main/java/.../transaction  trades and their REST endpoints
+  src/main/java/.../position     pure position-calculation logic
+  src/main/java/.../common       shared exceptions and error handling
+  src/main/resources/db/migration Flyway SQL migrations
+docs/                    architecture notes, decisions (ADRs) and roadmap
+```
+
+More details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## How this project is built
+
+I develop with AI coding agents under my direct supervision: I define the design and the
+rules, review every change and keep it covered by tests. Each step lands as a pull request
+with a description of what changed and why.
+
+## License
+
+MIT
