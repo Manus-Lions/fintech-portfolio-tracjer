@@ -9,20 +9,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.jayway.jsonpath.JsonPath;
 
-/** End-to-end tests of the REST API against the real Flyway schema on H2. */
-@SpringBootTest
-@AutoConfigureMockMvc
-class PortfolioApiIntegrationTest {
+/**
+ * End-to-end tests of the REST API on the real Flyway schema.
+ *
+ * <p>The same scenarios run against two databases: H2 in PostgreSQL mode for a fast feedback loop
+ * ({@link PortfolioApiIntegrationTest}) and a real PostgreSQL started by Testcontainers
+ * ({@link PortfolioApiPostgresIT}). Subclasses only choose the Spring test configuration, which
+ * must enable {@code MockMvc}.
+ */
+abstract class AbstractPortfolioApiTest {
 
     @Autowired
-    private MockMvc mvc;
+    protected MockMvc mvc;
 
     @Test
     void createsAPortfolioRecordsTradesAndReturnsPositions() throws Exception {
@@ -95,7 +98,7 @@ class PortfolioApiIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
-    private String createPortfolio(String name, String currency) throws Exception {
+    protected String createPortfolio(String name, String currency) throws Exception {
         String body = mvc.perform(post("/api/portfolios")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -106,7 +109,7 @@ class PortfolioApiIntegrationTest {
         return JsonPath.read(body, "$.id");
     }
 
-    private org.springframework.test.web.servlet.ResultActions recordTrade(String portfolioId, String json)
+    protected org.springframework.test.web.servlet.ResultActions recordTrade(String portfolioId, String json)
             throws Exception {
         return mvc.perform(post("/api/portfolios/{id}/transactions", portfolioId)
                 .contentType(MediaType.APPLICATION_JSON)
