@@ -3,7 +3,7 @@
 - [x] Backend foundation: portfolios, transactions, positions with weighted average cost
 - [x] Flyway schema, validation, problem-detail errors, OpenAPI docs
 - [x] Unit and API integration tests, GitHub Actions CI
-- [ ] Integration tests against real PostgreSQL with Testcontainers
+- [x] Integration tests against real PostgreSQL with Testcontainers
 - [ ] Market prices: price snapshots per symbol and unrealized P&L
 - [ ] Portfolio valuation over time and performance metrics (time-weighted return)
 - [ ] FIFO cost method, selectable per portfolio

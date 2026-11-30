@@ -25,7 +25,7 @@ consistent error responses and automated tests, and (next) an **Angular** fronte
 | Layer      | Technology                                                       |
 |------------|------------------------------------------------------------------|
 | Backend    | Java 21, Spring Boot 3.5, Spring Web, Spring Data JPA, Bean Validation |
-| Database   | PostgreSQL 17, Flyway migrations (H2 in PostgreSQL mode for tests) |
+| Database   | PostgreSQL 17, Flyway migrations; tests on Testcontainers PostgreSQL and H2 ([testing](docs/TESTING.md)) |
 | API docs   | springdoc-openapi (Swagger UI)                                    |
 | Tests      | JUnit 5, AssertJ, Spring MockMvc                                  |
 | CI         | GitHub Actions                                                    |
