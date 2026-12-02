@@ -1,0 +1,49 @@
+<h1>Portfolios</h1>
+<p class="subtitle">Track trades and see positions, average cost and realized P&amp;L.</p>
+
+<div class="stack">
+  <section class="card">
+    <h2>New portfolio</h2>
+    <form class="form-row" [formGroup]="form" (ngSubmit)="create()">
+      <label class="grow">
+        Name
+        <input
+          formControlName="name"
+          placeholder="e.g. Long-term savings"
+          [class.invalid]="form.controls.name.touched && form.controls.name.invalid"
+        />
+      </label>
+      <label>
+        Currency
+        <select formControlName="baseCurrency">
+          @for (currency of currencies; track currency) {
+            <option [value]="currency">{{ currency }}</option>
+          }
+        </select>
+      </label>
+      <button type="submit" [disabled]="saving()">Create</button>
+    </form>
+    @if (saveError(); as message) {
+      <p class="error">{{ message }}</p>
+    }
+  </section>
+
+  <section>
+    @if (loading()) {
+      <p class="muted">Loading portfolios…</p>
+    } @else if (loadError(); as message) {
+      <p class="error">{{ message }}</p>
+    } @else {
+      <div class="grid">
+        @for (portfolio of portfolios(); track portfolio.id) {
+          <a class="card portfolio" [routerLink]="['/portfolios', portfolio.id]">
+            <span class="name">{{ portfolio.name }}</span>
+            <span class="muted">{{ portfolio.baseCurrency }} · since {{ portfolio.createdAt | date: 'mediumDate' }}</span>
+          </a>
+        } @empty {
+          <p class="muted">No portfolios yet: create the first one above.</p>
+        }
+      </div>
+    }
+  </section>
+</div>

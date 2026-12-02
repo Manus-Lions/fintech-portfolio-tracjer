@@ -8,6 +8,8 @@
 - [ ] Portfolio valuation over time and performance metrics (time-weighted return)
 - [ ] FIFO cost method, selectable per portfolio
 - [ ] CSV import of broker statements
-- [ ] Angular frontend: portfolio list, trade entry form, positions table and charts
+- [x] Angular frontend: portfolio list, trade entry form, positions and transactions tables
+- [x] Live demo on GitHub Pages with an in-browser backend
+- [ ] Frontend charts: allocation and realized P&L over time
 - [ ] Authentication (JWT) and per-user portfolios
 - [ ] Docker image and deployment

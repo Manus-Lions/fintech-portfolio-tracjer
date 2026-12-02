@@ -5,7 +5,10 @@ see current positions, average cost and realized profit and loss.
 
 Built as a portfolio project to show how I structure a production-style codebase:
 a layered **Java 21 / Spring Boot** REST API with database migrations, validation,
-consistent error responses and automated tests, and (next) an **Angular** frontend.
+consistent error responses and automated tests, and an **Angular** frontend.
+
+**Live demo: [manus-lions.github.io/fintech-portfolio-tracjer](https://manus-lions.github.io/fintech-portfolio-tracjer/)**
+(runs entirely in your browser with sample data, so you can create portfolios and record trades).
 
 [![CI](https://github.com/Manus-Lions/fintech-portfolio-tracjer/actions/workflows/ci.yml/badge.svg)](https://github.com/Manus-Lions/fintech-portfolio-tracjer/actions/workflows/ci.yml)
 
@@ -29,7 +32,7 @@ consistent error responses and automated tests, and (next) an **Angular** fronte
 | API docs   | springdoc-openapi (Swagger UI)                                    |
 | Tests      | JUnit 5, AssertJ, Spring MockMvc                                  |
 | CI         | GitHub Actions                                                    |
-| Frontend   | Angular (planned, see [roadmap](docs/ROADMAP.md))                 |
+| Frontend   | Angular 22 (standalone components, signals, reactive forms), Vitest |
 
 ## Getting started
 
@@ -47,11 +50,26 @@ mvn spring-boot:run
 The API is available at `http://localhost:8080`, Swagger UI at
 `http://localhost:8080/swagger-ui.html`.
 
-Run the tests (no database needed, they use an in-memory H2 database):
+Run the frontend against the API (in a second terminal):
 
 ```bash
-cd backend
-mvn verify
+cd frontend
+npm ci
+npm start          # http://localhost:4200, /api is proxied to the Spring Boot API
+```
+
+Or try the frontend alone, with the in-browser demo backend:
+
+```bash
+cd frontend
+npx ng serve --configuration demo
+```
+
+Run the tests:
+
+```bash
+cd backend && mvn verify                       # API: unit + integration tests on H2
+cd frontend && npx ng test --watch=false       # frontend: Vitest unit and component tests
 ```
 
 ## API overview
@@ -86,6 +104,9 @@ backend/                 Spring Boot REST API
   src/main/java/.../position     pure position-calculation logic
   src/main/java/.../common       shared exceptions and error handling
   src/main/resources/db/migration Flyway SQL migrations
+frontend/                Angular app (see frontend/README.md)
+  src/app/core            API abstraction, HTTP and demo implementations, calculator
+  src/app/pages           portfolio list and detail pages
 docs/                    architecture notes, decisions (ADRs) and roadmap
 ```
 
