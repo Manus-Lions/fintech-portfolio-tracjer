@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.manuelleoni.portfolio.position.Position;
+import com.manuelleoni.portfolio.position.ValuedPosition;
 
 @RestController
 @RequestMapping("/api/portfolios/{portfolioId}")
@@ -40,7 +40,7 @@ public class TransactionController {
     }
 
     @GetMapping("/positions")
-    public List<Position> positions(@PathVariable UUID portfolioId) {
+    public List<ValuedPosition> positions(@PathVariable UUID portfolioId) {
         return service.positions(portfolioId);
     }
 }

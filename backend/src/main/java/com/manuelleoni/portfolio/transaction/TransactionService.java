@@ -12,7 +12,10 @@ import org.springframework.transaction.annotation.Transactional;
 import com.manuelleoni.portfolio.portfolio.PortfolioService;
 import com.manuelleoni.portfolio.position.Position;
 import com.manuelleoni.portfolio.position.PositionCalculator;
+import com.manuelleoni.portfolio.position.PositionValuator;
 import com.manuelleoni.portfolio.position.Trade;
+import com.manuelleoni.portfolio.position.ValuedPosition;
+import com.manuelleoni.portfolio.price.PriceService;
 
 @Service
 public class TransactionService {
@@ -20,12 +23,16 @@ public class TransactionService {
     private final TransactionRepository transactions;
     private final PortfolioService portfolios;
     private final PositionCalculator calculator;
+    private final PositionValuator valuator;
+    private final PriceService prices;
 
     public TransactionService(TransactionRepository transactions, PortfolioService portfolios,
-                              PositionCalculator calculator) {
+                              PositionCalculator calculator, PositionValuator valuator, PriceService prices) {
         this.transactions = transactions;
         this.portfolios = portfolios;
         this.calculator = calculator;
+        this.valuator = valuator;
+        this.prices = prices;
     }
 
     /**
@@ -58,10 +65,13 @@ public class TransactionService {
         return transactions.findByPortfolioIdOrderByTradeDateAscRecordedAtAsc(portfolioId);
     }
 
+    /** Current positions, valued at the latest recorded price of each symbol. */
     @Transactional(readOnly = true)
-    public List<Position> positions(UUID portfolioId) {
+    public List<ValuedPosition> positions(UUID portfolioId) {
         portfolios.get(portfolioId);
-        return calculator.calculate(tradesOf(portfolioId));
+        List<Position> positions = calculator.calculate(tradesOf(portfolioId));
+        List<String> symbols = positions.stream().map(Position::symbol).toList();
+        return valuator.value(positions, prices.latestQuotes(symbols));
     }
 
     private List<Trade> tradesOf(UUID portfolioId) {
