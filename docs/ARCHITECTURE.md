@@ -8,7 +8,8 @@ controller and DTOs:
 
 - `portfolio`: portfolios and their CRUD endpoints
 - `transaction`: recording and listing trades, plus the positions endpoint
-- `position`: the position-calculation logic
+- `position`: the position-calculation and valuation logic
+- `price`: daily price snapshots per symbol and their endpoints
 - `common`: exceptions and the global error handler
 
 ## Request flow
@@ -37,6 +38,24 @@ Amounts use `BigDecimal`: 10 decimals internally, 6 decimals (half-even rounding
 Keeping this logic pure makes it easy to test exhaustively and to swap in other methods
 later (FIFO is on the roadmap).
 
+## Valuation
+
+`PositionValuator` is pure as well. It takes the positions and the latest quote of each symbol
+(price and date) and adds:
+
+- `marketValue = quantity * lastPrice`
+- `unrealizedPnl = marketValue - costBasis` (the cost basis already includes buy fees)
+- `unrealizedPnlPercent = unrealizedPnl / costBasis * 100`, 4 decimals
+
+An open position with no recorded price keeps `null` valuation fields and `priced = false`, so a
+client can tell "not priced yet" from "worth zero". A closed position is worth zero.
+
+Prices are **global per symbol and day** (one row per `(symbol, price_date)`), not per
+portfolio, and are assumed to be in the same currency as the trades on that symbol. Recording a
+price for a day that already has one replaces it (`201 Created` for a new day, `200 OK` for a
+correction). The positions endpoint uses the most recent snapshot of each symbol, fetched with a
+single query for all the symbols of the portfolio.
+
 ## Consistency rule
 
 Before saving a trade, the service replays the existing history plus the new trade. If at any
@@ -48,6 +67,8 @@ back-dated sells.
 - Schema changes only through Flyway migrations (`ddl-auto=none`)
 - Database-level checks mirror the API validation (positive quantity and price, non-negative fee)
 - An index on `(portfolio_id, trade_date, recorded_at)` supports the chronological replay
+- A unique constraint on `price_snapshot (symbol, price_date)` keeps one price per day and
+  serves the latest-price lookup
 
 ## Error handling
 

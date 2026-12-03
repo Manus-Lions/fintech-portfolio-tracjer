@@ -18,6 +18,8 @@ consistent error responses and automated tests, and an **Angular** frontend.
 - Buy and sell transactions with quantity, price, fees and trade date
 - Positions computed with the **weighted average cost** method: quantity held, average cost,
   cost basis and realized P&L
+- Daily market prices per symbol, with **market value and unrealized P&L** (absolute and
+  percent) on every position, valued at the latest recorded price
 - Consistency checks on the whole trade history: a sell (even back-dated) can never exceed the
   quantity held at that date
 - Validation errors and business-rule violations returned as RFC 9457 problem details
@@ -81,7 +83,9 @@ cd frontend && npx ng test --watch=false       # frontend: Vitest unit and compo
 | GET    | `/api/portfolios/{id}`                        | Get a portfolio                |
 | POST   | `/api/portfolios/{id}/transactions`           | Record a buy or sell           |
 | GET    | `/api/portfolios/{id}/transactions`           | List transactions              |
-| GET    | `/api/portfolios/{id}/positions`              | Current positions and P&L      |
+| GET    | `/api/portfolios/{id}/positions`              | Positions, realized and unrealized P&L |
+| POST   | `/api/prices`                                 | Record (or correct) a symbol's price for a day |
+| GET    | `/api/prices/{symbol}`                        | Price history, most recent first |
 
 Example:
 
@@ -93,6 +97,12 @@ curl -X POST localhost:8080/api/portfolios \
 curl -X POST localhost:8080/api/portfolios/<id>/transactions \
   -H 'Content-Type: application/json' \
   -d '{"symbol": "AAPL", "type": "BUY", "quantity": 10, "price": 100, "fee": 5, "tradeDate": "2026-01-10"}'
+
+curl -X POST localhost:8080/api/prices \
+  -H 'Content-Type: application/json' \
+  -d '{"symbol": "AAPL", "price": 120, "priceDate": "2026-03-31"}'
+
+curl localhost:8080/api/portfolios/<id>/positions   # marketValue 1200, unrealizedPnl 195
 ```
 
 ## Project structure
@@ -101,7 +111,8 @@ curl -X POST localhost:8080/api/portfolios/<id>/transactions \
 backend/                 Spring Boot REST API
   src/main/java/.../portfolio    portfolios (entity, service, controller)
   src/main/java/.../transaction  trades and their REST endpoints
-  src/main/java/.../position     pure position-calculation logic
+  src/main/java/.../position     pure position-calculation and valuation logic
+  src/main/java/.../price        daily price snapshots and their REST endpoints
   src/main/java/.../common       shared exceptions and error handling
   src/main/resources/db/migration Flyway SQL migrations
 frontend/                Angular app (see frontend/README.md)
