@@ -10,4 +10,9 @@ public class PositionConfig {
     public PositionCalculator positionCalculator() {
         return new PositionCalculator();
     }
+
+    @Bean
+    public PositionValuator positionValuator() {
+        return new PositionValuator();
+    }
 }
