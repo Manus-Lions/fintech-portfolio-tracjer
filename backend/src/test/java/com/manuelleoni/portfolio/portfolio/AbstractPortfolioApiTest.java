@@ -7,6 +7,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Locale;
+import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -52,6 +55,46 @@ abstract class AbstractPortfolioApiTest {
                 .andExpect(jsonPath("$[0].averageCost").value(100.5))
                 .andExpect(jsonPath("$[0].realizedPnl").value(76.0))
                 .andExpect(jsonPath("$[0].closed").value(false));
+    }
+
+    @Test
+    void valuesPositionsAtTheLatestPriceOfEachSymbol() throws Exception {
+        // Prices are global, so random symbols keep this test independent of the others.
+        String priced = randomSymbol();
+        String unpriced = randomSymbol();
+        String portfolioId = createPortfolio("Valuation", "EUR");
+        recordTrade(portfolioId, """
+                {"symbol": "%s", "type": "BUY", "quantity": 10, "price": 100, "fee": 5, "tradeDate": "2026-01-10"}
+                """.formatted(priced)).andExpect(status().isCreated());
+        recordTrade(portfolioId, """
+                {"symbol": "%s", "type": "SELL", "quantity": 4, "price": 120, "fee": 2, "tradeDate": "2026-02-10"}
+                """.formatted(priced)).andExpect(status().isCreated());
+        recordTrade(portfolioId, """
+                {"symbol": "%s", "type": "BUY", "quantity": 1, "price": 50, "tradeDate": "2026-01-10"}
+                """.formatted(unpriced)).andExpect(status().isCreated());
+        recordPrice(priced, "130", "2026-03-31");
+        recordPrice(priced, "90", "2026-03-01");
+
+        // 6 units at an average cost of 100.5: cost basis 603, value 6 * 130 = 780, unrealized 177
+        // Positions are sorted by symbol.
+        int pricedIndex = priced.compareTo(unpriced) < 0 ? 0 : 1;
+        String position = "$[%d]".formatted(pricedIndex);
+        String other = "$[%d]".formatted(1 - pricedIndex);
+        mvc.perform(get("/api/portfolios/{id}/positions", portfolioId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath(position + ".symbol").value(priced))
+                .andExpect(jsonPath(position + ".lastPrice").value(130.0))
+                .andExpect(jsonPath(position + ".priceDate").value("2026-03-31"))
+                .andExpect(jsonPath(position + ".marketValue").value(780.0))
+                .andExpect(jsonPath(position + ".unrealizedPnl").value(177.0))
+                .andExpect(jsonPath(position + ".unrealizedPnlPercent").value(29.3532))
+                .andExpect(jsonPath(position + ".realizedPnl").value(76.0))
+                .andExpect(jsonPath(position + ".priced").value(true))
+                .andExpect(jsonPath(other + ".symbol").value(unpriced))
+                .andExpect(jsonPath(other + ".priced").value(false))
+                .andExpect(jsonPath(other + ".marketValue").doesNotExist())
+                .andExpect(jsonPath(other + ".costBasis").value(50.0));
     }
 
     @Test
@@ -107,6 +150,19 @@ abstract class AbstractPortfolioApiTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.id");
+    }
+
+    protected void recordPrice(String symbol, String price, String priceDate) throws Exception {
+        mvc.perform(post("/api/prices")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"symbol": "%s", "price": %s, "priceDate": "%s"}
+                                """.formatted(symbol, price, priceDate)))
+                .andExpect(status().isCreated());
+    }
+
+    protected static String randomSymbol() {
+        return "T" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase(Locale.ROOT);
     }
 
     protected org.springframework.test.web.servlet.ResultActions recordTrade(String portfolioId, String json)
