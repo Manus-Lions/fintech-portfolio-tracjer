@@ -116,7 +116,7 @@ backend/                 Spring Boot REST API
   src/main/java/.../common       shared exceptions and error handling
   src/main/resources/db/migration Flyway SQL migrations
 frontend/                Angular app (see frontend/README.md)
-  src/app/core            API abstraction, HTTP and demo implementations, calculator
+  src/app/core            API abstraction, HTTP and demo implementations, calculator, valuator
   src/app/pages           portfolio list and detail pages
 docs/                    architecture notes, decisions (ADRs) and roadmap
 ```

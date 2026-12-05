@@ -87,8 +87,14 @@ an abstract `PortfolioApi` class with two implementations:
 
 - `HttpPortfolioApi` calls the REST API and maps problem-detail errors to an `ApiError`;
 - `DemoPortfolioApi` is an in-browser backend used by the public demo: it applies the same
-  validation and weighted average cost rules (through a TypeScript port of the calculator) and
-  keeps each visitor's data in `localStorage`.
+  validation, weighted average cost and valuation rules (through TypeScript ports of the
+  calculator and valuator), keeps a price history with one price per symbol and day, and keeps
+  each visitor's data in `localStorage`. Demo data saved before prices existed is completed with
+  the sample prices on load.
 
 The implementation is chosen at build time through Angular environment files, so the pages do
 not know which one they are using. Hash-based routing keeps deep links working on GitHub Pages.
+
+The portfolio page totals market value and unrealized P&L over the **priced** open positions
+only (`summarize` in `position-valuator.ts`) and shows how many open positions are priced, so a
+missing price is never displayed as a loss.
