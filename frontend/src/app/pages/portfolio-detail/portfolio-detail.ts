@@ -4,10 +4,15 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 
-import { Portfolio, Position, Transaction, TransactionType } from '../../core/models';
+import { Portfolio, Transaction, TransactionType, ValuedPosition } from '../../core/models';
 import { ApiError, PortfolioApi } from '../../core/portfolio-api';
+import { summarize } from '../../core/position-valuator';
 
 type TradeField = 'symbol' | 'type' | 'quantity' | 'price' | 'fee' | 'tradeDate';
+type PriceField = 'symbol' | 'price' | 'priceDate';
+
+const today = (): string => new Date().toISOString().slice(0, 10);
+const TICKER = /^[A-Za-z0-9.\-]{1,20}$/;
 
 @Component({
   selector: 'app-portfolio-detail',
@@ -23,27 +28,39 @@ export class PortfolioDetailPage {
 
   protected readonly portfolio = signal<Portfolio | null>(null);
   protected readonly transactions = signal<Transaction[]>([]);
-  protected readonly positions = signal<Position[]>([]);
+  protected readonly positions = signal<ValuedPosition[]>([]);
   protected readonly loadError = signal<string | null>(null);
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
   protected readonly fieldErrors = signal<Record<string, string>>({});
 
-  protected readonly openPositions = computed(() => this.positions().filter((p) => !p.closed));
-  protected readonly totalCostBasis = computed(() =>
-    this.openPositions().reduce((sum, p) => sum + p.costBasis, 0),
-  );
-  protected readonly totalRealizedPnl = computed(() =>
-    this.positions().reduce((sum, p) => sum + p.realizedPnl, 0),
+  protected readonly priceSaving = signal(false);
+  protected readonly priceError = signal<string | null>(null);
+  protected readonly priceFieldErrors = signal<Record<string, string>>({});
+
+  protected readonly summary = computed(() => summarize(this.positions()));
+  /** Symbols suggested by the price form: the open positions. */
+  protected readonly openSymbols = computed(() =>
+    this.positions()
+      .filter((p) => !p.closed)
+      .map((p) => p.symbol),
   );
 
-  protected readonly form = inject(NonNullableFormBuilder).group({
-    symbol: ['', [Validators.required, Validators.pattern(/^[A-Za-z0-9.\-]{1,20}$/)]],
+  private readonly formBuilder = inject(NonNullableFormBuilder);
+
+  protected readonly form = this.formBuilder.group({
+    symbol: ['', [Validators.required, Validators.pattern(TICKER)]],
     type: ['BUY' as TransactionType, Validators.required],
     quantity: [0, [Validators.required, Validators.min(0.000001)]],
     price: [0, [Validators.required, Validators.min(0.000001)]],
     fee: [0, [Validators.min(0)]],
-    tradeDate: [new Date().toISOString().slice(0, 10), Validators.required],
+    tradeDate: [today(), Validators.required],
+  });
+
+  protected readonly priceForm = this.formBuilder.group({
+    symbol: ['', [Validators.required, Validators.pattern(TICKER)]],
+    price: [0, [Validators.required, Validators.min(0.000001)]],
+    priceDate: [today(), Validators.required],
   });
 
   constructor() {
@@ -73,9 +90,46 @@ export class PortfolioDetailPage {
     });
   }
 
+  protected recordPrice(): void {
+    if (this.priceForm.invalid) {
+      this.priceForm.markAllAsTouched();
+      return;
+    }
+    this.priceSaving.set(true);
+    this.priceError.set(null);
+    this.priceFieldErrors.set({});
+    this.api.recordPrice(this.priceForm.getRawValue()).subscribe({
+      next: () => {
+        this.priceSaving.set(false);
+        this.priceForm.patchValue({ symbol: '', price: 0 });
+        this.priceForm.markAsUntouched();
+        this.load(this.id());
+      },
+      error: (error: ApiError) => {
+        this.priceSaving.set(false);
+        this.priceError.set(error.message);
+        this.priceFieldErrors.set(error.fieldErrors);
+      },
+    });
+  }
+
+  /** Prefills the price form with a position's symbol and last price. */
+  protected editPrice(position: ValuedPosition): void {
+    this.priceForm.patchValue({
+      symbol: position.symbol,
+      price: position.lastPrice ?? position.averageCost,
+      priceDate: today(),
+    });
+  }
+
   protected isInvalid(name: TradeField): boolean {
     const control = this.form.controls[name];
     return (control.touched && control.invalid) || !!this.fieldErrors()[name];
+  }
+
+  protected isPriceInvalid(name: PriceField): boolean {
+    const control = this.priceForm.controls[name];
+    return (control.touched && control.invalid) || !!this.priceFieldErrors()[name];
   }
 
   private load(id: string): void {

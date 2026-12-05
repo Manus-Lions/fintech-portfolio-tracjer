@@ -7,19 +7,43 @@
   <p class="subtitle">Base currency {{ p.baseCurrency }} · weighted average cost method</p>
 
   <div class="stack">
+    @let s = summary();
     <section class="summary">
       <div class="card stat">
         <span class="label">Open positions</span>
-        <span class="value">{{ openPositions().length }}</span>
+        <span class="value">{{ s.openPositions }}</span>
       </div>
       <div class="card stat">
         <span class="label">Cost basis</span>
-        <span class="value">{{ totalCostBasis() | currency: p.baseCurrency }}</span>
+        <span class="value">{{ s.costBasis | currency: p.baseCurrency }}</span>
+      </div>
+      <div class="card stat" data-stat="market-value">
+        <span class="label">Market value</span>
+        @if (s.marketValue !== null) {
+          <span class="value">{{ s.marketValue | currency: p.baseCurrency }}</span>
+          @if (s.pricedPositions < s.openPositions) {
+            <span class="hint">{{ s.pricedPositions }} of {{ s.openPositions }} open positions priced</span>
+          }
+        } @else {
+          <span class="value muted">—</span>
+          <span class="hint">Record a price to value your positions</span>
+        }
+      </div>
+      <div class="card stat" data-stat="unrealized-pnl">
+        <span class="label">Unrealized P&amp;L</span>
+        @if (s.unrealizedPnl !== null) {
+          <span class="value" [class.positive]="s.unrealizedPnl > 0" [class.negative]="s.unrealizedPnl < 0">
+            {{ s.unrealizedPnl | currency: p.baseCurrency }}
+          </span>
+          <span class="hint">{{ s.unrealizedPnlPercent | number: '1.2-2' }} % on priced positions</span>
+        } @else {
+          <span class="value muted">—</span>
+        }
       </div>
       <div class="card stat">
         <span class="label">Realized P&amp;L</span>
-        <span class="value" [class.positive]="totalRealizedPnl() > 0" [class.negative]="totalRealizedPnl() < 0">
-          {{ totalRealizedPnl() | currency: p.baseCurrency }}
+        <span class="value" [class.positive]="s.realizedPnl > 0" [class.negative]="s.realizedPnl < 0">
+          {{ s.realizedPnl | currency: p.baseCurrency }}
         </span>
       </div>
     </section>
@@ -34,6 +58,9 @@
               <th class="num">Quantity</th>
               <th class="num">Average cost</th>
               <th class="num">Cost basis</th>
+              <th class="num">Last price</th>
+              <th class="num">Market value</th>
+              <th class="num">Unrealized P&amp;L</th>
               <th class="num">Realized P&amp;L</th>
             </tr>
           </thead>
@@ -49,13 +76,39 @@
                 <td class="num">{{ position.quantity | number: '1.0-6' }}</td>
                 <td class="num">{{ position.averageCost | currency: p.baseCurrency : 'symbol' : '1.2-4' }}</td>
                 <td class="num">{{ position.costBasis | currency: p.baseCurrency }}</td>
+                <td class="num last-price">
+                  @if (position.lastPrice !== null) {
+                    {{ position.lastPrice | currency: p.baseCurrency : 'symbol' : '1.2-4' }}
+                    <span class="hint">{{ position.priceDate | date: 'mediumDate' }}</span>
+                  } @else {
+                    <span class="muted" title="No price recorded">—</span>
+                  }
+                  @if (!position.closed) {
+                    <button type="button" class="link" (click)="editPrice(position); priceInput.focus()">Update</button>
+                  }
+                </td>
+                <td class="num">
+                  @if (position.marketValue !== null && !position.closed) {
+                    {{ position.marketValue | currency: p.baseCurrency }}
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
+                <td class="num" [class.positive]="(position.unrealizedPnl ?? 0) > 0" [class.negative]="(position.unrealizedPnl ?? 0) < 0">
+                  @if (position.unrealizedPnl !== null && !position.closed) {
+                    {{ position.unrealizedPnl | currency: p.baseCurrency }}
+                    <span class="hint">{{ position.unrealizedPnlPercent | number: '1.2-2' }} %</span>
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
                 <td class="num" [class.positive]="position.realizedPnl > 0" [class.negative]="position.realizedPnl < 0">
                   {{ position.realizedPnl | currency: p.baseCurrency }}
                 </td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="5" class="muted">No positions yet: record a trade below.</td>
+                <td colspan="8" class="muted">No positions yet: record a trade below.</td>
               </tr>
             }
           </tbody>
@@ -98,6 +151,53 @@
       @if (saveError(); as message) {
         <p class="error">{{ message }}</p>
         @for (entry of fieldErrors() | keyvalue; track entry.key) {
+          <p class="field-error">{{ entry.key }}: {{ entry.value }}</p>
+        }
+      }
+    </section>
+
+    <section class="card">
+      <h2>Record a price</h2>
+      <p class="muted help">
+        Closing price of a symbol on a day. Recording again for the same day replaces it; positions are
+        valued at the most recent price.
+      </p>
+      <form class="form-row" [formGroup]="priceForm" (ngSubmit)="recordPrice()">
+        <label>
+          Symbol
+          <input
+            formControlName="symbol"
+            placeholder="AAPL"
+            size="8"
+            list="open-symbols"
+            [class.invalid]="isPriceInvalid('symbol')"
+          />
+          <datalist id="open-symbols">
+            @for (symbol of openSymbols(); track symbol) {
+              <option [value]="symbol"></option>
+            }
+          </datalist>
+        </label>
+        <label>
+          Price
+          <input
+            #priceInput
+            type="number"
+            formControlName="price"
+            step="any"
+            min="0"
+            [class.invalid]="isPriceInvalid('price')"
+          />
+        </label>
+        <label>
+          Price date
+          <input type="date" formControlName="priceDate" [class.invalid]="isPriceInvalid('priceDate')" />
+        </label>
+        <button type="submit" [disabled]="priceSaving()">Record price</button>
+      </form>
+      @if (priceError(); as message) {
+        <p class="error">{{ message }}</p>
+        @for (entry of priceFieldErrors() | keyvalue; track entry.key) {
           <p class="field-error">{{ entry.key }}: {{ entry.value }}</p>
         }
       }

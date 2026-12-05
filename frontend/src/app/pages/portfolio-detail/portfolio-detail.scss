@@ -7,7 +7,7 @@
 
 .summary {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 1rem;
 }
 
@@ -50,4 +50,31 @@
 
 .form-row input[type='number'] {
   width: 7.5rem;
+}
+
+.hint {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.value.muted {
+  color: var(--muted);
+}
+
+.help {
+  margin: -0.4rem 0 0.9rem;
+  font-size: 0.85rem;
+}
+
+button.link {
+  display: block;
+  margin-left: auto;
+  padding: 0;
+  margin-top: 0.15rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: none;
+  color: var(--accent);
 }
