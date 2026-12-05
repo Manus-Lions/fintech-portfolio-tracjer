@@ -7,8 +7,10 @@ import {
   CreatePortfolioRequest,
   CreateTransactionRequest,
   Portfolio,
-  Position,
+  Price,
+  RecordPriceRequest,
   Transaction,
+  ValuedPosition,
 } from './models';
 import { ApiError, PortfolioApi } from './portfolio-api';
 
@@ -16,6 +18,7 @@ import { ApiError, PortfolioApi } from './portfolio-api';
 export class HttpPortfolioApi extends PortfolioApi {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiUrl}/portfolios`;
+  private readonly prices = `${environment.apiUrl}/prices`;
 
   listPortfolios(): Observable<Portfolio[]> {
     return this.http.get<Portfolio[]>(this.base).pipe(catchError(toApiError));
@@ -35,16 +38,23 @@ export class HttpPortfolioApi extends PortfolioApi {
       .pipe(catchError(toApiError));
   }
 
-  recordTransaction(portfolioId: string, request: CreateTransactionRequest): Observable<Transaction> {
+  recordTransaction(
+    portfolioId: string,
+    request: CreateTransactionRequest,
+  ): Observable<Transaction> {
     return this.http
       .post<Transaction>(`${this.base}/${portfolioId}/transactions`, request)
       .pipe(catchError(toApiError));
   }
 
-  listPositions(portfolioId: string): Observable<Position[]> {
+  listPositions(portfolioId: string): Observable<ValuedPosition[]> {
     return this.http
-      .get<Position[]>(`${this.base}/${portfolioId}/positions`)
+      .get<ValuedPosition[]>(`${this.base}/${portfolioId}/positions`)
       .pipe(catchError(toApiError));
+  }
+
+  recordPrice(request: RecordPriceRequest): Observable<Price> {
+    return this.http.post<Price>(this.prices, request).pipe(catchError(toApiError));
   }
 }
 

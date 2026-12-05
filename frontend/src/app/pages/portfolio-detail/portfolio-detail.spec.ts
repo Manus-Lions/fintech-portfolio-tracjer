@@ -16,9 +16,9 @@ describe('PortfolioDetailPage', () => {
     }).compileComponents();
   });
 
-  async function render() {
+  async function render(id = 'demo-trading') {
     const fixture = TestBed.createComponent(PortfolioDetailPage);
-    fixture.componentRef.setInput('id', 'demo-trading');
+    fixture.componentRef.setInput('id', id);
     await fixture.whenStable();
     await wait(250);
     await fixture.whenStable();
@@ -55,5 +55,59 @@ describe('PortfolioDetailPage', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('.error')?.textContent).toContain('Cannot sell 100 MSFT');
+  });
+
+  const stat = (element: HTMLElement, name: string) =>
+    element.querySelector(`[data-stat="${name}"]`)?.textContent ?? '';
+
+  it('values the open positions at their latest price', async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+
+    // AAPL: 6 held at 190.1 average, priced 214.5; MSFT: 5 held at 410.2, priced 398.
+    expect(stat(element, 'market-value')).toContain('$3,277.00');
+    expect(stat(element, 'unrealized-pnl')).toContain('$85.40');
+    expect(stat(element, 'market-value')).not.toContain('priced');
+  });
+
+  it('says how many open positions are priced when some are not', async () => {
+    const fixture = await render('demo-long-term');
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(stat(element, 'market-value')).toContain('2 of 3 open positions priced');
+  });
+
+  it('revalues the positions after recording a price', async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+    const msft = fixture.componentInstance['positions']().find((p) => p.symbol === 'MSFT')!;
+
+    fixture.componentInstance['editPrice'](msft);
+    expect(fixture.componentInstance['priceForm'].getRawValue().price).toBe(398);
+
+    fixture.componentInstance['priceForm'].patchValue({ price: 420 });
+    element.querySelectorAll('form')[1].dispatchEvent(new Event('submit'));
+    await wait(500);
+    await fixture.whenStable();
+
+    expect(stat(element, 'market-value')).toContain('$3,387.00');
+  });
+
+  it('shows the field errors returned for an invalid price', async () => {
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+
+    fixture.componentInstance['priceForm'].setValue({
+      symbol: 'AAPL',
+      price: 10,
+      priceDate: '2999-01-01',
+    });
+    element.querySelectorAll('form')[1].dispatchEvent(new Event('submit'));
+    await wait(250);
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain(
+      'priceDate: must be a date in the past or in the present',
+    );
   });
 });

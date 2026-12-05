@@ -4,8 +4,10 @@ import {
   CreatePortfolioRequest,
   CreateTransactionRequest,
   Portfolio,
-  Position,
+  Price,
+  RecordPriceRequest,
   Transaction,
+  ValuedPosition,
 } from './models';
 
 /**
@@ -21,7 +23,10 @@ export abstract class PortfolioApi {
     portfolioId: string,
     request: CreateTransactionRequest,
   ): Observable<Transaction>;
-  abstract listPositions(portfolioId: string): Observable<Position[]>;
+  /** Positions valued at the latest recorded price of each symbol. */
+  abstract listPositions(portfolioId: string): Observable<ValuedPosition[]>;
+  /** Records a closing price; recording again for the same symbol and day replaces it. */
+  abstract recordPrice(request: RecordPriceRequest): Observable<Price>;
 }
 
 /** Error shape shared by both implementations, modelled on RFC 9457 problem details. */

@@ -5,11 +5,14 @@ import {
   CreatePortfolioRequest,
   CreateTransactionRequest,
   Portfolio,
-  Position,
+  Price,
+  RecordPriceRequest,
   Transaction,
+  ValuedPosition,
 } from './models';
 import { ApiError, PortfolioApi } from './portfolio-api';
 import { calculatePositions, InsufficientQuantityError, Trade } from './position-calculator';
+import { latestQuotes, valuePositions } from './position-valuator';
 
 interface StoredTransaction extends Transaction {
   portfolioId: string;
@@ -19,6 +22,7 @@ interface StoredTransaction extends Transaction {
 interface DemoState {
   portfolios: Portfolio[];
   transactions: StoredTransaction[];
+  prices: Price[];
 }
 
 const STORAGE_KEY = 'portfolio-tracker-demo-v1';
@@ -26,7 +30,7 @@ const LATENCY_MS = 150;
 
 /**
  * In-browser backend for the public demo: same rules as the Spring Boot API (validation,
- * weighted average cost, no overselling), seeded with sample data and saved in localStorage
+ * weighted average cost, no overselling, positions valued at the latest price), seeded with sample data and saved in localStorage
  * so each visitor can play with their own copy.
  */
 @Injectable()
@@ -110,10 +114,31 @@ export class DemoPortfolioApi extends PortfolioApi {
     });
   }
 
-  listPositions(portfolioId: string): Observable<Position[]> {
+  listPositions(portfolioId: string): Observable<ValuedPosition[]> {
     return this.respond(() => {
       this.findPortfolio(portfolioId);
-      return calculatePositions(this.transactionsOf(portfolioId).map(toTrade));
+      const positions = calculatePositions(this.transactionsOf(portfolioId).map(toTrade));
+      return valuePositions(positions, latestQuotes(this.state.prices));
+    });
+  }
+
+  recordPrice(request: RecordPriceRequest): Observable<Price> {
+    return this.respond(() => {
+      const symbol = request.symbol?.trim().toUpperCase() ?? '';
+      const errors: Record<string, string> = {};
+      if (!/^[A-Z0-9.\-]{1,20}$/.test(symbol)) errors['symbol'] = 'must be a ticker of up to 20 characters';
+      if (!(request.price > 0)) errors['price'] = 'must be greater than 0';
+      if (!request.priceDate || request.priceDate > today()) errors['priceDate'] = 'must be a date in the past or in the present';
+      if (Object.keys(errors).length) throw new ApiError('Request validation failed', 400, errors);
+
+      // One price per symbol and day: recording again replaces it, like the backend.
+      const price: Price = { symbol, priceDate: request.priceDate, price: request.price };
+      this.state.prices = [
+        ...this.state.prices.filter((p) => p.symbol !== symbol || p.priceDate !== price.priceDate),
+        price,
+      ];
+      this.save();
+      return price;
     });
   }
 
@@ -150,7 +175,11 @@ export class DemoPortfolioApi extends PortfolioApi {
   private load(): DemoState {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) return JSON.parse(saved) as DemoState;
+      if (saved) {
+        const state = JSON.parse(saved) as Partial<DemoState>;
+        // Data saved before market prices existed has no prices: add the sample ones.
+        return { portfolios: [], transactions: [], prices: seed().prices, ...state } as DemoState;
+      }
     } catch {
       // Storage unavailable or corrupted: fall back to the sample data.
     }
@@ -223,6 +252,15 @@ function seed(): DemoState {
       trade(trading, 'AAPL', 'SELL', 4, 205, 1, '2026-05-20'),
       trade(trading, 'NVDA', 'BUY', 8, 120, 1, '2026-03-03'),
       trade(trading, 'NVDA', 'SELL', 8, 112, 1, '2026-07-01'),
+    ],
+    // EIMI is left unpriced on purpose, to show how unpriced positions are displayed.
+    prices: [
+      { symbol: 'VWCE', priceDate: '2026-10-30', price: 127.4 },
+      { symbol: 'VWCE', priceDate: '2026-11-27', price: 131.2 },
+      { symbol: 'AGGH', priceDate: '2026-11-27', price: 5.08 },
+      { symbol: 'AAPL', priceDate: '2026-11-27', price: 214.5 },
+      { symbol: 'MSFT', priceDate: '2026-11-27', price: 398 },
+      { symbol: 'NVDA', priceDate: '2026-11-27', price: 131 },
     ],
   };
 }
