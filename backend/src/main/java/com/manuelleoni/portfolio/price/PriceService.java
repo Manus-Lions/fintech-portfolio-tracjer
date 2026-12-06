@@ -1,5 +1,6 @@
 package com.manuelleoni.portfolio.price;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -54,6 +55,20 @@ public class PriceService {
         }
         return snapshots.findLatestBySymbolIn(symbols).stream()
                 .collect(Collectors.toMap(PriceSnapshot::getSymbol, PriceSnapshot::toQuote));
+    }
+
+    /**
+     * Every recorded quote of the given symbols up to a day, inclusive, grouped by symbol; symbols
+     * never priced in that period are absent from the map.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, List<PriceQuote>> quotesUpTo(Collection<String> symbols, LocalDate upTo) {
+        if (symbols.isEmpty()) {
+            return Map.of();
+        }
+        return snapshots.findBySymbolInAndPriceDateLessThanEqual(symbols, upTo).stream()
+                .collect(Collectors.groupingBy(PriceSnapshot::getSymbol,
+                        Collectors.mapping(PriceSnapshot::toQuote, Collectors.toList())));
     }
 
     private static String normalize(String symbol) {

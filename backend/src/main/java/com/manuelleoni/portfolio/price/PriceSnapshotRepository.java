@@ -16,6 +16,9 @@ public interface PriceSnapshotRepository extends JpaRepository<PriceSnapshot, UU
 
     List<PriceSnapshot> findBySymbolOrderByPriceDateDesc(String symbol);
 
+    /** Every snapshot of the given symbols up to a day, inclusive, in no particular order. */
+    List<PriceSnapshot> findBySymbolInAndPriceDateLessThanEqual(Collection<String> symbols, LocalDate upTo);
+
     /** The most recent snapshot of each of the given symbols; symbols never priced are absent. */
     @Query("""
             select p from PriceSnapshot p
