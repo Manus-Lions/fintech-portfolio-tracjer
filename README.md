@@ -20,6 +20,8 @@ consistent error responses and automated tests, and an **Angular** frontend.
   cost basis and realized P&L
 - Daily market prices per symbol, with **market value and unrealized P&L** (absolute and
   percent) on every position, valued at the latest recorded price
+- **Valuation history**: the daily value of a portfolio over any date range, with net invested
+  capital and cash flows (the basis for time-weighted returns)
 - Consistency checks on the whole trade history: a sell (even back-dated) can never exceed the
   quantity held at that date
 - Validation errors and business-rule violations returned as RFC 9457 problem details
@@ -84,6 +86,7 @@ cd frontend && npx ng test --watch=false       # frontend: Vitest unit and compo
 | POST   | `/api/portfolios/{id}/transactions`           | Record a buy or sell           |
 | GET    | `/api/portfolios/{id}/transactions`           | List transactions              |
 | GET    | `/api/portfolios/{id}/positions`              | Positions, realized and unrealized P&L |
+| GET    | `/api/portfolios/{id}/valuations?from=&to=`   | Daily value, net invested capital and cash flows |
 | POST   | `/api/prices`                                 | Record (or correct) a symbol's price for a day |
 | GET    | `/api/prices/{symbol}`                        | Price history, most recent first |
 
@@ -103,6 +106,9 @@ curl -X POST localhost:8080/api/prices \
   -d '{"symbol": "AAPL", "price": 120, "priceDate": "2026-03-31"}'
 
 curl localhost:8080/api/portfolios/<id>/positions   # marketValue 1200, unrealizedPnl 195
+
+curl 'localhost:8080/api/portfolios/<id>/valuations?from=2026-03-30&to=2026-03-31'
+# [{"date":"2026-03-30","marketValue":1000,"netInvested":1005,"netCashFlow":0}, {"date":"2026-03-31","marketValue":1200,...}]
 ```
 
 ## Project structure
