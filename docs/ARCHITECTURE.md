@@ -10,6 +10,7 @@ controller and DTOs:
 - `transaction`: recording and listing trades, plus the positions endpoint
 - `position`: the position-calculation and valuation logic
 - `price`: daily price snapshots per symbol and their endpoints
+- `valuation`: the daily value of a portfolio over time
 - `common`: exceptions and the global error handler
 
 ## Request flow
@@ -56,6 +57,25 @@ price for a day that already has one replaces it (`201 Created` for a new day, `
 correction). The positions endpoint uses the most recent snapshot of each symbol, fetched with a
 single query for all the symbols of the portfolio.
 
+## Valuation history
+
+`ValuationHistoryCalculator` (pure) turns the trade history and the recorded prices into one
+point per calendar day of a range, each day valued after all of its trades:
+
+- `marketValue`: sum of `quantity * price` over the open positions, where the price of a symbol is
+  its most recent **observation** on or before the day. Recorded prices and trade prices are both
+  observations, so a position is always priced (at worst at its last trade price) and the series
+  has no gaps; on a day with both, the recorded price wins.
+- `netInvested`: buy costs (fees included) minus sell proceeds (net of fees) up to the day. It can
+  go negative once more has been taken out than was put in.
+- `netCashFlow`: the same amount for the trades of that day only. Trades before the range count
+  towards the starting holdings and `netInvested`, not towards the first day's cash flow.
+
+Separating cash flows from value changes is what a time-weighted return needs, which is the next
+step on the roadmap. `GET /api/portfolios/{id}/valuations` defaults to the range from the first
+trade to today (an injectable `Clock`); a range ending before it starts or longer than 3,660 days
+is rejected with 400. Prices are fetched with one query for all the symbols, up to the range end.
+
 ## Consistency rule
 
 Before saving a trade, the service replays the existing history plus the new trade. If at any
@@ -77,6 +97,7 @@ All errors are returned as RFC 9457 problem details:
 | Situation                 | Status |
 |---------------------------|--------|
 | Invalid input             | 400, with an `errors` map per field |
+| Inconsistent parameters (e.g. date range) | 400 |
 | Unknown portfolio         | 404    |
 | Business rule violation   | 422    |
 

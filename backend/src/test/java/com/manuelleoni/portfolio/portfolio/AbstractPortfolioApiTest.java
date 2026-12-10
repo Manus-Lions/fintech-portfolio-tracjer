@@ -98,6 +98,74 @@ abstract class AbstractPortfolioApiTest {
     }
 
     @Test
+    void returnsTheDailyValuationHistoryOfAPortfolio() throws Exception {
+        String symbol = randomSymbol();
+        String portfolioId = createPortfolio("History", "EUR");
+        recordTrade(portfolioId, """
+                {"symbol": "%s", "type": "BUY", "quantity": 10, "price": 100, "fee": 5, "tradeDate": "2026-01-10"}
+                """.formatted(symbol)).andExpect(status().isCreated());
+        recordTrade(portfolioId, """
+                {"symbol": "%s", "type": "SELL", "quantity": 4, "price": 120, "fee": 2, "tradeDate": "2026-01-12"}
+                """.formatted(symbol)).andExpect(status().isCreated());
+        recordPrice(symbol, "110", "2026-01-11");
+
+        mvc.perform(get("/api/portfolios/{id}/valuations", portfolioId)
+                        .param("from", "2026-01-09")
+                        .param("to", "2026-01-12"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(4)))
+                // before the first trade
+                .andExpect(jsonPath("$[0].date").value("2026-01-09"))
+                .andExpect(jsonPath("$[0].marketValue").value(0.0))
+                .andExpect(jsonPath("$[0].netInvested").value(0.0))
+                // buy day: valued at the trade price, cost and fee flow in
+                .andExpect(jsonPath("$[1].marketValue").value(1000.0))
+                .andExpect(jsonPath("$[1].netInvested").value(1005.0))
+                .andExpect(jsonPath("$[1].netCashFlow").value(1005.0))
+                // recorded price, no trade
+                .andExpect(jsonPath("$[2].marketValue").value(1100.0))
+                .andExpect(jsonPath("$[2].netCashFlow").value(0.0))
+                // sell day: 6 units at 120, proceeds 4 * 120 - 2 = 478 flow out
+                .andExpect(jsonPath("$[3].date").value("2026-01-12"))
+                .andExpect(jsonPath("$[3].marketValue").value(720.0))
+                .andExpect(jsonPath("$[3].netInvested").value(527.0))
+                .andExpect(jsonPath("$[3].netCashFlow").value(-478.0));
+    }
+
+    @Test
+    void startsTheValuationHistoryAtTheFirstTradeByDefault() throws Exception {
+        String portfolioId = createPortfolio("Default range", "EUR");
+        recordTrade(portfolioId, """
+                {"symbol": "%s", "type": "BUY", "quantity": 1, "price": 10, "tradeDate": "2026-01-10"}
+                """.formatted(randomSymbol())).andExpect(status().isCreated());
+
+        mvc.perform(get("/api/portfolios/{id}/valuations", portfolioId).param("to", "2026-01-11"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].date").value("2026-01-10"))
+                .andExpect(jsonPath("$[1].marketValue").value(10.0));
+
+        String empty = createPortfolio("Empty", "EUR");
+        mvc.perform(get("/api/portfolios/{id}/valuations", empty))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void rejectsAValuationRangeThatEndsBeforeItStarts() throws Exception {
+        String portfolioId = createPortfolio("Bad range", "EUR");
+
+        mvc.perform(get("/api/portfolios/{id}/valuations", portfolioId)
+                        .param("from", "2026-02-01")
+                        .param("to", "2026-01-31"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Invalid request"));
+
+        mvc.perform(get("/api/portfolios/{id}/valuations", "00000000-0000-0000-0000-000000000000"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void normalisesTheBaseCurrencyAndExposesTheNewResourceLocation() throws Exception {
         mvc.perform(post("/api/portfolios")
                         .contentType(MediaType.APPLICATION_JSON)
