@@ -71,10 +71,38 @@ point per calendar day of a range, each day valued after all of its trades:
 - `netCashFlow`: the same amount for the trades of that day only. Trades before the range count
   towards the starting holdings and `netInvested`, not towards the first day's cash flow.
 
-Separating cash flows from value changes is what a time-weighted return needs, which is the next
-step on the roadmap. `GET /api/portfolios/{id}/valuations` defaults to the range from the first
+Separating cash flows from value changes is what the time-weighted return needs (see below).
+`GET /api/portfolios/{id}/valuations` defaults to the range from the first
 trade to today (an injectable `Clock`); a range ending before it starts or longer than 3,660 days
 is rejected with 400. Prices are fetched with one query for all the symbols, up to the range end.
+
+## Performance
+
+`PerformanceCalculator` (pure) measures a range from the close of the day before it to the close
+of its last day, using the valuation history of those days. It chains daily returns into a
+**time-weighted return** (TWR), which ignores the size and timing of cash flows and so measures the
+investment choices rather than when money was added or withdrawn:
+
+```
+r   = (V - Vprev - CF) / (Vprev + max(CF, 0))      for each day
+TWR = (1 + r1) * (1 + r2) * ... * (1 + rn) - 1
+```
+
+- A net **inflow** is capital at work from the start of its day: a buy marked at a different
+  closing price, or its fee, moves the return of that very day. This also defines the return of the
+  first buy, when the previous value is zero.
+- A net **outflow** leaves at the end of its day: a sell above the previous close is a gain of that
+  day.
+- A day with no capital at work (nothing held, no inflow) has a zero return, so periods with an
+  empty portfolio do not dilute the result. The one gain this leaves out of the TWR is a same-day
+  round trip started from an empty portfolio; it still shows in the absolute `gain`.
+- The TWR is **annualized** as `(1 + TWR) ^ (365 / days) - 1` only for ranges of at least 365
+  days, since annualizing a shorter range would extrapolate a result that was not achieved.
+
+The response also carries the start and end values, the net cash flow and the absolute
+`gain = endValue - startValue - netCashFlow`. Percentages have 4 decimals, amounts 6.
+`GET /api/portfolios/{id}/performance` shares the range defaults and checks of the valuation
+history; an empty portfolio reports a zero performance for today.
 
 ## Consistency rule
 
