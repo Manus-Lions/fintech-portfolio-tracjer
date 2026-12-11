@@ -23,14 +23,17 @@ public class ValuationService {
 
     private final TransactionService transactions;
     private final PriceService prices;
-    private final ValuationHistoryCalculator calculator;
+    private final ValuationHistoryCalculator historyCalculator;
+    private final PerformanceCalculator performanceCalculator;
     private final Clock clock;
 
     public ValuationService(TransactionService transactions, PriceService prices,
-                            ValuationHistoryCalculator calculator, Clock clock) {
+                            ValuationHistoryCalculator historyCalculator,
+                            PerformanceCalculator performanceCalculator, Clock clock) {
         this.transactions = transactions;
         this.prices = prices;
-        this.calculator = calculator;
+        this.historyCalculator = historyCalculator;
+        this.performanceCalculator = performanceCalculator;
         this.clock = clock;
     }
 
@@ -43,19 +46,54 @@ public class ValuationService {
      */
     @Transactional(readOnly = true)
     public List<ValuationPoint> history(UUID portfolioId, LocalDate from, LocalDate to) {
-        List<Trade> trades = transactions.list(portfolioId).stream().map(Transaction::toTrade).toList();
-        LocalDate end = to != null ? to : LocalDate.now(clock);
-        LocalDate start;
-        if (from != null) {
-            start = from;
-        } else if (trades.isEmpty()) {
+        List<Trade> trades = trades(portfolioId);
+        if (from == null && trades.isEmpty()) {
             return List.of();
-        } else {
-            // The list is chronological; a range ending before the first trade starts where it ends.
-            LocalDate firstTrade = trades.getFirst().tradeDate();
-            start = firstTrade.isAfter(end) ? end : firstTrade;
         }
+        LocalDate end = endOf(to);
+        LocalDate start = startOf(from, trades, end);
+        validate(start, end);
+        return valuations(trades, start, end);
+    }
 
+    /**
+     * Performance of a portfolio from the close of the day before {@code from} to the close of
+     * {@code to}.
+     *
+     * @param from first day, or {@code null} for the first trade date (for an empty portfolio, the
+     *             last day of the range, which then has no performance)
+     * @param to   last day, or {@code null} for today
+     */
+    @Transactional(readOnly = true)
+    public Performance performance(UUID portfolioId, LocalDate from, LocalDate to) {
+        List<Trade> trades = trades(portfolioId);
+        LocalDate end = endOf(to);
+        LocalDate start = from == null && trades.isEmpty() ? end : startOf(from, trades, end);
+        validate(start, end);
+        // The day before the range is the base the first daily return is measured against.
+        return performanceCalculator.calculate(valuations(trades, start.minusDays(1), end));
+    }
+
+    /** The whole trade history, chronological; throws if the portfolio does not exist. */
+    private List<Trade> trades(UUID portfolioId) {
+        return transactions.list(portfolioId).stream().map(Transaction::toTrade).toList();
+    }
+
+    private LocalDate endOf(LocalDate to) {
+        return to != null ? to : LocalDate.now(clock);
+    }
+
+    /** {@code from}, or else the first trade date; {@code trades} must not be empty without {@code from}. */
+    private static LocalDate startOf(LocalDate from, List<Trade> trades, LocalDate end) {
+        if (from != null) {
+            return from;
+        }
+        // A range ending before the first trade starts where it ends.
+        LocalDate firstTrade = trades.getFirst().tradeDate();
+        return firstTrade.isAfter(end) ? end : firstTrade;
+    }
+
+    private static void validate(LocalDate start, LocalDate end) {
         if (start.isAfter(end)) {
             throw new InvalidRequestException("from (%s) must not be after to (%s)".formatted(start, end));
         }
@@ -63,8 +101,10 @@ public class ValuationService {
             throw new InvalidRequestException(
                     "The range from %s to %s exceeds %d days".formatted(start, end, MAX_DAYS));
         }
+    }
 
+    private List<ValuationPoint> valuations(List<Trade> trades, LocalDate start, LocalDate end) {
         List<String> symbols = trades.stream().map(Trade::symbol).distinct().toList();
-        return calculator.calculate(trades, prices.quotesUpTo(symbols, end), start, end);
+        return historyCalculator.calculate(trades, prices.quotesUpTo(symbols, end), start, end);
     }
 }
