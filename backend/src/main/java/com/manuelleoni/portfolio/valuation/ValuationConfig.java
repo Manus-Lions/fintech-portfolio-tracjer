@@ -10,4 +10,9 @@ public class ValuationConfig {
     public ValuationHistoryCalculator valuationHistoryCalculator() {
         return new ValuationHistoryCalculator();
     }
+
+    @Bean
+    public PerformanceCalculator performanceCalculator() {
+        return new PerformanceCalculator();
+    }
 }

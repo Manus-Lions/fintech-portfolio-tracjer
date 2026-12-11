@@ -8,7 +8,7 @@
 - [x] Market prices (frontend): price entry and unrealized P&L in the positions table, demo backend support
 - Portfolio valuation over time and performance metrics, split into:
   - [x] Valuation history (backend): daily market value, net invested capital and cash flows
-  - [ ] Time-weighted return (backend) over a date range, built on the valuation history
+  - [x] Time-weighted return (backend) over a date range, built on the valuation history
   - [ ] Valuation history and performance in the frontend (chart and demo backend support)
 - [ ] FIFO cost method, selectable per portfolio
 - [ ] CSV import of broker statements

@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/portfolios/{portfolioId}/valuations")
+@RequestMapping("/api/portfolios/{portfolioId}")
 public class ValuationController {
 
     private final ValuationService service;
@@ -25,11 +25,23 @@ public class ValuationController {
      * One point per day with the market value, net invested capital and net cash flow. Defaults to
      * the range from the first trade to today.
      */
-    @GetMapping
+    @GetMapping("/valuations")
     public List<ValuationPoint> history(
             @PathVariable UUID portfolioId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return service.history(portfolioId, from, to);
+    }
+
+    /**
+     * Time-weighted return, absolute gain and cash flows over a range. Defaults to the range from the
+     * first trade to today.
+     */
+    @GetMapping("/performance")
+    public Performance performance(
+            @PathVariable UUID portfolioId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return service.performance(portfolioId, from, to);
     }
 }
